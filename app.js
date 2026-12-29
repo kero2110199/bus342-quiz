@@ -61,6 +61,9 @@
     for (var i = 0; i < bank.questions.length; i++) if (bank.questions[i].id === id) return bank.questions[i];
     return null;
   }
+  function titleHtml(t) {
+    return esc(t).replace(/([A-Za-z0-9])\s+(\d)/g, '$1\u00A0$2');
+  }
   function fmtDate(ts) {
     try {
       return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
@@ -252,7 +255,7 @@
         '<button class="ghost" data-act="bank">تعديل البنك</button>' +
       '</div>' +
       '<section class="hero">' +
-        '<h1>' + esc(bank.title) + '</h1>' +
+        '<h1>' + titleHtml(bank.title) + '</h1>' +
         '<div class="rule"></div>' +
         '<p>اختار تبدأ بيه. النتيجة والأخطاء بتظهر في الآخر.</p>' +
       '</section>' +
@@ -741,6 +744,27 @@
     toast('اتنزّل ملف النسخة الاحتياطية');
   }
 
+  /* seed the bank from bank.json on a device that has no saved bank yet */
+  function seedFromRepo() {
+    if (bank.questions.length) return;
+    try {
+      fetch('bank.json', { cache: 'no-store' }).then(function (r) {
+        return r.ok ? r.json() : null;
+      }).then(function (data) {
+        if (!data) return;
+        var list = Array.isArray(data) ? data : (Array.isArray(data.questions) ? data.questions : null);
+        if (!list || !list.length) return;
+        var clean = list.map(normalizeQuestion).filter(Boolean);
+        if (!clean.length) return;
+        bank.questions = clean;
+        if (!Array.isArray(data) && data.title) bank.title = String(data.title);
+        persistBank();
+        render();
+        toast('اتحمّل بنك الأسئلة (' + clean.length + ' سؤال)');
+      }).catch(function () {});
+    } catch (e) { /* no fetch available: fine */ }
+  }
+
   /* ------------------------------------------------------------------ */
   /* events                                                              */
   /* ------------------------------------------------------------------ */
@@ -872,4 +896,5 @@
 
   /* ------------------------------------------------------------------ */
   render();
+  seedFromRepo();
 })();
